@@ -16,7 +16,6 @@ class NameGenerator
 
     protected array $namespaces = [];
 
-
     /**
      * @param $module
      * @param $controller
@@ -45,7 +44,6 @@ class NameGenerator
 
         return $name;
     }
-
 
     /**
      * @param $module
@@ -112,6 +110,4 @@ class NameGenerator
         }
         return $return;
     }
-
-
 }

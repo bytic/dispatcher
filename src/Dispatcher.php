@@ -167,7 +167,6 @@ class Dispatcher
     {
         $this->getCommandsCollection()[] = $command;
 
-
         try {
             return $this->processCommand($command);
         } catch (ForwardException $exception) {
