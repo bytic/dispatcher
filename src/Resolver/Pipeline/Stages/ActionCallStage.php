@@ -5,7 +5,6 @@ namespace Nip\Dispatcher\Resolver\Pipeline\Stages;
 use Nip\Controllers\Controller;
 use Nip\Dispatcher\Exceptions\InvalidCommandException;
 use Nip\Dispatcher\Resolver\ClassResolver\NameFormatter;
-use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 
 /**
@@ -27,8 +26,10 @@ class ActionCallStage extends AbstractStage
             );
         }
 
+        // The controller may use the dispatcher again, which changes the command of this stage
+        $command = $this->getCommand();
         $return = $this->invokeAction();
-        $this->getCommand()->setReturn($return);
+        $command->setReturn($return);
     }
 
     /**

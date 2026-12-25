@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Nip\Dispatcher\Resolver\ClassResolver;
@@ -14,7 +15,6 @@ class NameGenerator
     use SingletonTrait;
 
     protected array $namespaces = [];
-
 
     /**
      * @param $module
@@ -45,7 +45,6 @@ class NameGenerator
         return $name;
     }
 
-
     /**
      * @param $module
      * @param $controller
@@ -61,6 +60,9 @@ class NameGenerator
      */
     public function addNamespace($namespace)
     {
+        if (in_array($namespace, $this->namespaces, true)) {
+            return;
+        }
         $this->namespaces[] = $namespace;
     }
 
@@ -100,7 +102,7 @@ class NameGenerator
         return $name;
     }
 
-    protected function generateControllerNamespacedVariations($module,$controller): array
+    protected function generateControllerNamespacedVariations($module, $controller): array
     {
         $return = [];
         foreach ($this->namespaces as $namespace) {
@@ -108,6 +110,4 @@ class NameGenerator
         }
         return $return;
     }
-
-
 }

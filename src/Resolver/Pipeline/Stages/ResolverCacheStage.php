@@ -41,7 +41,7 @@ class ResolverCacheStage extends AbstractStage
     {
         $action = $this->getCommand()->getAction();
         $class = ResolverCache::resolveFromAction($action);
-        if ($class) {
+        if ($class && class_exists($class)) {
             $instance = ClassResolver::newController($class);
 
             if ($instance) {
