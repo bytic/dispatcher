@@ -21,7 +21,7 @@ class ResolverCache
      * ResolverCache constructor.
      * @param DefinitionsCollection $definitions
      */
-    protected function __construct(DefinitionsCollection $definitions = null)
+    protected function __construct(?DefinitionsCollection $definitions = null)
     {
         $definitions = $definitions instanceof DefinitionsCollection ? $definitions : new DefinitionsCollection([]);
         $this->definitions = $definitions;

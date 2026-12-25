@@ -21,7 +21,7 @@ trait DispatcherAwareTrait
      *
      * @return Response|null
      */
-    public function dispatchRequest(Request $request = null)
+    public function dispatchRequest(?Request $request = null)
     {
         return $this->getDispatcher()->dispatch($request);
     }

@@ -2,8 +2,10 @@
 
 namespace Nip\Dispatcher\Resolver;
 
+use Nip\Container\Container;
 use Nip\Controllers\Controller;
 use Nip\Dispatcher\Resolver\ClassResolver\NameGenerator;
+use ReflectionClass;
 
 /**
  * Class ClassResolver
@@ -46,12 +48,19 @@ class ClassResolver
     }
 
     /**
+     * Uses the service with the name of the class if the container has one. Other
+     * controllers can have services in their constructor too.
+     *
      * @param string $class
      * @return Controller
      */
     public static function newController($class)
     {
-        $controller = new $class();
-        return $controller;
+        $container = Container::getInstance();
+        $constructor = (new ReflectionClass($class))->getConstructor();
+        $needsArguments = $constructor !== null && $constructor->getNumberOfRequiredParameters() > 0;
+        $isService = method_exists($container, 'isBound') && $container->isBound($class);
+
+        return $needsArguments || $isService ? $container->get($class) : new $class();
     }
 }

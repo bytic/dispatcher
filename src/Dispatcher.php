@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Nip\Dispatcher;
@@ -9,6 +10,7 @@ use Nip\Container\ContainerAwareTrait;
 use Nip\Dispatcher\Commands\Command;
 use Nip\Dispatcher\Commands\CommandFactory;
 use Nip\Dispatcher\Configuration\HasConfigurationTrait;
+use Nip\Dispatcher\Controller\ControllerResolver;
 use Nip\Dispatcher\Exceptions\ForwardException;
 use Nip\Dispatcher\Resolver\ClassResolver\NameGenerator;
 use Nip\Dispatcher\Resolver\HasResolverPipelineTrait;
@@ -31,6 +33,10 @@ class Dispatcher
     use HasRequestTrait;
     use HasCommandsCollection;
 
+    private int $dispatching = 0;
+
+    private ?ControllerResolver $controllerResolver = null;
+
     /**
      * Create a new controller dispatcher instance.
      *
@@ -39,7 +45,7 @@ class Dispatcher
      *
      * @return void
      */
-    public function __construct(Container $container = null)
+    public function __construct(?Container $container = null)
     {
         if ($container instanceof Container) {
             $this->setContainer($container);
@@ -55,6 +61,59 @@ class Dispatcher
      */
     public function dispatch(Request|ServerRequestInterface|null $request = null)
     {
+        $this->prepare($request);
+
+        if ($this->dispatching === 0) {
+            // The limit on forwards is for one request, and long-running servers handle many
+            $maxHops = $this->getCommandsCollection()->getMaxHops();
+            $this->initCommandsCollection();
+            $this->getCommandsCollection()->setMaxHops($maxHops);
+        }
+        $this->dispatching++;
+        try {
+            $command = CommandFactory::createFromRequest($request);
+
+            return $this->dispatchCommand($command)->getReturn();
+        } finally {
+            $this->dispatching--;
+        }
+    }
+
+    /**
+     * Finds the controller of the request and leaves the call to the HTTP kernel, so that the
+     * events, attributes and arguments of Symfony work. When the controller forwards to another
+     * one, that one is called too.
+     *
+     * @param Request|ServerRequestInterface $request
+     * @param callable(callable, Request|ServerRequestInterface): mixed $caller
+     * @return mixed The result of $caller
+     */
+    public function dispatchWith(Request|ServerRequestInterface $request, callable $caller): mixed
+    {
+        $previous = $this->request;
+        $this->prepare($request);
+        $this->controllerResolver ??= new ControllerResolver();
+
+        $maxHops = $this->getCommandsCollection()->getMaxHops();
+        try {
+            for ($hops = 1; $hops <= $maxHops; $hops++) {
+                try {
+                    return $caller($this->controllerResolver->resolve($request), $request);
+                } catch (ForwardException $exception) {
+                    // forward() has changed the controller of the request
+                    continue;
+                }
+            }
+        } finally {
+            // This may have been a request made while handling another one
+            $this->request = $previous ?? $request;
+        }
+
+        throw new Exception(sprintf('Maximum number of hops (%d) has been reached', $maxHops));
+    }
+
+    private function prepare(Request|ServerRequestInterface|null $request): void
+    {
         NameGenerator::instance()->addNamespaces($this->getConfiguration()->getNamespaces());
         if ($request) {
             $this->setRequest($request);
@@ -63,11 +122,7 @@ class Dispatcher
             }
             $this->getContainer()->share('request', $request);
         }
-
-        $command = CommandFactory::createFromRequest($request);
-        return $this->dispatchCommand($command)->getReturn();
     }
-
 
     /**
      * @param $action
@@ -128,7 +183,7 @@ class Dispatcher
      */
     public function throwError($params = false)
     {
-//        $this->getFrontController()->getTrace()->add($params);
+        //        $this->getFrontController()->getTrace()->add($params);
         $this->setErrorController();
         $this->forward('index');
     }

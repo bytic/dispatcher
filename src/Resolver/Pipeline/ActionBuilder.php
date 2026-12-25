@@ -37,7 +37,7 @@ class ActionBuilder extends AbstractBuilder
      *
      * @return PipelineInterface
      */
-    public function build(ProcessorInterface $processor = null): PipelineInterface
+    public function build(?ProcessorInterface $processor = null): PipelineInterface
     {
         if ($processor == null) {
             $processor = new InterruptibleProcessor(

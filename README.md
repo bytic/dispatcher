@@ -12,6 +12,24 @@ ByTIC Dispatcher component
 [![StyleCI](https://styleci.io/repos/119902214/shield?branch=master)](https://styleci.io/repos/119902214)
 [![Total Downloads](https://img.shields.io/packagist/dt/bytic/dispatcher.svg?style=flat-square)](https://packagist.org/packages/bytic/dispatcher)
 
+## Symfony controller system
+
+With a version of `bytic/http` that supports it, the dispatcher only finds the controller of
+the request and the HTTP kernel calls it as Symfony does:
+
+- `kernel.controller` and `kernel.controller_arguments` are dispatched, so attributes of
+  bundles such as `#[Cache]` work on ByTIC controllers.
+- Actions can have arguments: route parameters by name, the request, and whatever the argument
+  resolvers of the application support. `beforeAction()` and `afterAction()` still run.
+- `forward()` still works. The events are dispatched for each controller.
+
+`Nip\Dispatcher\Controller\ControllerResolver` does the search. It implements Symfony's
+`ControllerResolverInterface`.
+
+Controllers can have services in their constructor. A service registered in the container under
+the name of the class is used first. ByTIC controllers keep the request and the response, so
+register them as not shared. A controller or an action that does not exist gives a 404 page.
+
 ## Compatibility
 
 The existing ByTIC dispatcher API remains available. The dispatcher accepts both
@@ -31,10 +49,9 @@ $result = $dispatcher->call(
 );
 ```
 
-This is an incremental integration point, not Symfony's controller resolver:
-the caller is responsible for constructing the controller and supplying its
-arguments. Controllers with `setRequest()` continue to receive the request and
-must accept the request type being passed. For legacy ByTIC controllers, a
+With `call()` the caller is responsible for constructing the controller and supplying
+its arguments. Controllers with `setRequest()` continue to receive the request and must
+accept the request type being passed. For legacy ByTIC controllers, a
 Symfony-backed ByTIC request is supplied through ByTIC's PSR request bridge.
 
 Symfony 8 requires PHP 8.4 or newer and compatible versions of the installed
