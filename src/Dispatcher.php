@@ -18,6 +18,7 @@ use Nip\Dispatcher\Resolver\Pipeline\InstanceBuilder;
 use Nip\Dispatcher\Traits\HasCommandsCollection;
 use Nip\Dispatcher\Traits\HasRequestTrait;
 use Nip\Http\Request;
+use Nip\Http\Request\PsrRequest;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,6 +33,8 @@ class Dispatcher
     use HasResolverPipelineTrait;
     use HasRequestTrait;
     use HasCommandsCollection;
+
+    private const FORWARDS_ATTRIBUTE = '_forwards';
 
     private int $dispatching = 0;
 
@@ -81,8 +84,7 @@ class Dispatcher
 
     /**
      * Finds the controller of the request and leaves the call to the HTTP kernel, so that the
-     * events, attributes and arguments of Symfony work. When the controller forwards to another
-     * one, that one is called too.
+     * events, attributes and arguments of Symfony work. The kernel handles forwards too.
      *
      * @param Request|ServerRequestInterface $request
      * @param callable(callable, Request|ServerRequestInterface): mixed $caller
@@ -94,22 +96,43 @@ class Dispatcher
         $this->prepare($request);
         $this->controllerResolver ??= new ControllerResolver();
 
-        $maxHops = $this->getCommandsCollection()->getMaxHops();
         try {
-            for ($hops = 1; $hops <= $maxHops; $hops++) {
-                try {
-                    return $caller($this->controllerResolver->resolve($request), $request);
-                } catch (ForwardException $exception) {
-                    // forward() has changed the controller of the request
-                    continue;
-                }
-            }
+            return $caller($this->controllerResolver->resolve($request), $request);
         } finally {
             // This may have been a request made while handling another one
             $this->request = $previous ?? $request;
         }
+    }
 
-        throw new Exception(sprintf('Maximum number of hops (%d) has been reached', $maxHops));
+    /**
+     * The request for the controller that an action forwards to. The HTTP kernel handles it as a
+     * sub-request, as with forward() in Symfony. It keeps the parameters of the current request.
+     *
+     * @param callable $current The controller that forwards
+     */
+    public function createForwardRequest(
+        ForwardException $exception,
+        Request $request,
+        callable $current
+    ): Request {
+        $hops = $request->attributes->getInt(self::FORWARDS_ATTRIBUTE) + 1;
+        $maxHops = $this->getCommandsCollection()->getMaxHops();
+        if ($hops > $maxHops) {
+            throw new Exception(sprintf('Maximum number of hops (%d) has been reached', $maxHops));
+        }
+
+        NameGenerator::instance()->addNamespaces($this->getConfiguration()->getNamespaces());
+        $forwarded = $request->duplicate();
+        $exception->applyTo($forwarded);
+        $forwarded->attributes->set(self::FORWARDS_ATTRIBUTE, $hops);
+
+        $this->controllerResolver ??= new ControllerResolver();
+        // A Symfony route has no ByTIC controller name, so the class itself is used
+        $class = $forwarded->getControllerName() === null && is_array($current) ? get_class($current[0]) : null;
+        $controller = $this->controllerResolver->resolve(new PsrRequest($forwarded, false), $class);
+        $forwarded->attributes->set('_controller', $controller);
+
+        return $forwarded;
     }
 
     private function prepare(Request|ServerRequestInterface|null $request): void
@@ -170,6 +193,7 @@ class Dispatcher
         try {
             return $this->processCommand($command);
         } catch (ForwardException $exception) {
+            $exception->applyTo($this->getRequest());
             $command = CommandFactory::createFromForwardException($exception);
             $command->setRequest($this->getRequest());
             return $this->dispatchCommand($command);
@@ -183,8 +207,7 @@ class Dispatcher
     public function throwError($params = false)
     {
         //        $this->getFrontController()->getTrace()->add($params);
-        $this->setErrorController();
-        $this->forward('index');
+        $this->forward('index', 'error', 'default');
     }
 
     /**
@@ -209,19 +232,6 @@ class Dispatcher
      */
     public function forward($action = false, $controller = false, $module = false, $params = [])
     {
-        $this->getRequest()->setActionName($action);
-
-        if ($controller) {
-            $this->getRequest()->setControllerName($controller);
-        }
-        if ($module) {
-            $this->getRequest()->setModuleName($module);
-        }
-
-        if (is_array($params)) {
-            $this->getRequest()->attributes->add($params);
-        }
-
-        throw new ForwardException();
+        throw new ForwardException($this, $action, $controller, $module, is_array($params) ? $params : []);
     }
 }

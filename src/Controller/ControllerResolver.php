@@ -7,6 +7,7 @@ namespace Nip\Dispatcher\Controller;
 use Nip\Dispatcher\Commands\CommandFactory;
 use Nip\Dispatcher\Exceptions\ControllerNotFoundException;
 use Nip\Dispatcher\Exceptions\InvalidCommandException;
+use Nip\Dispatcher\Resolver\ClassResolver;
 use Nip\Dispatcher\Resolver\ClassResolver\NameFormatter;
 use Nip\Dispatcher\Resolver\HasResolverPipelineTrait;
 use Nip\Dispatcher\Resolver\Pipeline\ControllerBuilder;
@@ -35,11 +36,18 @@ class ControllerResolver implements ControllerResolverInterface
 
     /**
      * @param Request|ServerRequestInterface $request A request with ByTIC's module, controller and action
+     * @param class-string|null $class The class of the controller, if the request does not name one
      * @throws ControllerNotFoundException When the controller or the action does not exist
      */
-    public function resolve(Request|ServerRequestInterface $request): callable
+    public function resolve(Request|ServerRequestInterface $request, ?string $class = null): callable
     {
         $command = CommandFactory::createFromRequest($request);
+        if ($class !== null) {
+            $command->setAction([
+                'instance' => ClassResolver::newController($class),
+                'action' => $request->getActionName(),
+            ]);
+        }
         $this->getResolverPipeline(ControllerBuilder::class)->process($command);
 
         $controller = $command->getActionParam('instance');

@@ -21,7 +21,8 @@ the request and the HTTP kernel calls it as Symfony does:
   bundles such as `#[Cache]` work on ByTIC controllers.
 - Actions can have arguments: route parameters by name, the request, and whatever the argument
   resolvers of the application support. `beforeAction()` and `afterAction()` still run.
-- `forward()` still works. The events are dispatched for each controller.
+- `forward()` makes a sub-request to the kernel, as in Symfony, also from a controller of a
+  Symfony route. It still stops the current action, so the code after it does not run.
 
 `Nip\Dispatcher\Controller\ControllerResolver` does the search. It implements Symfony's
 `ControllerResolverInterface`.
@@ -55,8 +56,6 @@ accept the request type being passed. For legacy ByTIC controllers, a
 Symfony-backed ByTIC request is supplied through ByTIC's PSR request bridge.
 
 Symfony 8 requires PHP 8.4 or newer and compatible versions of the installed
-ByTIC packages, including `bytic/http` 2.x. Current `bytic/controllers` releases
-restrict Symfony packages to version 7 or earlier; applications using that
-optional package must wait for a compatible release before upgrading to Symfony 8.
+ByTIC packages, including `bytic/http` 2.x and a `bytic/controllers` that allows it.
 Install `bytic/controllers` separately to run the controller integration tests
 against the real ByTIC controller.

@@ -20,7 +20,7 @@ class PagesController
 
     public function old()
     {
-        self::$dispatcher->forward('index');
+        self::$dispatcher->forward('index', false, false, ['from' => 'new']);
     }
 
     public function loop()

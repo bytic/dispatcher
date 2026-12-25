@@ -11,6 +11,7 @@ use Nip\Dispatcher\ActionDispatcherMiddleware;
 use Nip\Dispatcher\Controller\ControllerResolver;
 use Nip\Dispatcher\Dispatcher;
 use Nip\Dispatcher\Exceptions\ControllerNotFoundException;
+use Nip\Dispatcher\Exceptions\ForwardException;
 use Nip\Dispatcher\Tests\AbstractTest;
 use Nip\Http\Request;
 use Nip\Http\Response\Response;
@@ -64,21 +65,68 @@ class ControllerResolverTest extends AbstractTest
         ];
     }
 
-    public function testDispatchWithFollowsForwards()
+    public function testForwardIsASubRequest()
     {
         $dispatcher = PagesController::$dispatcher = new Dispatcher();
-        $called = [];
-        $caller = function (callable $controller) use (&$called) {
-            $called[] = $controller[1];
+        $request = $this->newRequest('pages', 'old');
+        $request->attributes->set('id', '5');
 
-            return $controller();
-        };
+        $forwarded = $this->forward($dispatcher, $request);
 
-        self::assertSame('index', $dispatcher->dispatchWith($this->newRequest('pages', 'old'), $caller));
-        self::assertSame(['old', 'index'], $called);
+        self::assertNotSame($request, $forwarded);
+        self::assertSame('old', $request->getActionName());
+        self::assertSame('index', $forwarded->getActionName());
+        self::assertSame('5', $forwarded->attributes->get('id'));
+        self::assertSame('new', $forwarded->attributes->get('from'));
+        self::assertSame('index', $forwarded->attributes->get('_controller')());
+    }
+
+    public function testForwardFromASymfonyRouteStaysInTheController()
+    {
+        PagesController::$dispatcher = new Dispatcher();
+        $request = new Request();
+        try {
+            (new PagesController(new ArrayObject()))->old();
+            self::fail('forward() did not stop the action');
+        } catch (ForwardException $exception) {
+            $forwarded = $exception->createSubRequest($request, [new PagesController(new ArrayObject()), 'old']);
+        }
+
+        self::assertInstanceOf(PagesController::class, $forwarded->attributes->get('_controller')[0]);
+        self::assertSame('index', $forwarded->attributes->get('_controller')[1]);
+    }
+
+    public function testEndlessForwardsStop()
+    {
+        $dispatcher = PagesController::$dispatcher = new Dispatcher();
+        $request = $this->newRequest('pages', 'loop');
 
         $this->expectExceptionMessage('Maximum number of hops');
-        $dispatcher->dispatchWith($this->newRequest('pages', 'loop'), $caller);
+        while (true) {
+            $request = $this->forward($dispatcher, $request);
+        }
+    }
+
+    public function testForwardWithoutTheKernel()
+    {
+        $dispatcher = PagesController::$dispatcher = new Dispatcher();
+
+        self::assertSame('index', $dispatcher->dispatch($this->newRequest('pages', 'old')));
+    }
+
+    /**
+     * Does what the HTTP kernel does for a forward.
+     */
+    private function forward(Dispatcher $dispatcher, Request $request): Request
+    {
+        return $dispatcher->dispatchWith($request, function (callable $controller, $request) {
+            try {
+                $controller();
+            } catch (ForwardException $exception) {
+                return $exception->createSubRequest($request, $controller);
+            }
+            self::fail('The action does not forward');
+        });
     }
 
     public function testRequestIsRestoredAfterANestedOne()
