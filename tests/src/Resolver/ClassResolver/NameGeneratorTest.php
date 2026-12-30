@@ -4,6 +4,7 @@ namespace Nip\Dispatcher\Tests\Resolver\ClassResolver;
 
 use Nip\Dispatcher\Resolver\ClassResolver\NameGenerator;
 use Nip\Dispatcher\Tests\AbstractTest;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Class NameGeneratorTest
@@ -17,6 +18,7 @@ class NameGeneratorTest extends AbstractTest
      * @param $controller
      * @param $generated
      */
+    #[DataProvider('generateClassesData')]
     public function testGenerateClasses($module, $controller, $generated)
     {
         $classes = NameGenerator::generateClasses($module, $controller);
