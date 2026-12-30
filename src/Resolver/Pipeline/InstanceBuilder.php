@@ -7,10 +7,8 @@ use League\Pipeline\PipelineBuilder as AbstractBuilder;
 use League\Pipeline\PipelineInterface;
 use League\Pipeline\ProcessorInterface;
 use Nip\Dispatcher\Commands\Command;
-use Nip\Dispatcher\Resolver\Pipeline\Stages\ActionCallStage;
 use Nip\Dispatcher\Resolver\Pipeline\Stages\ClassInstanceStage;
 use Nip\Dispatcher\Resolver\Pipeline\Stages\ClosureStage;
-use Nip\Dispatcher\Resolver\Pipeline\Stages\InstanceReturnStage;
 use Nip\Dispatcher\Resolver\Pipeline\Stages\MethodCallStage;
 use Nip\Dispatcher\Resolver\Pipeline\Stages\ModuleControllerStage;
 use Nip\Dispatcher\Resolver\Pipeline\Stages\RequestStage;
@@ -39,7 +37,7 @@ class InstanceBuilder extends AbstractBuilder
      *
      * @return PipelineInterface
      */
-    public function build(ProcessorInterface $processor = null): PipelineInterface
+    public function build(?ProcessorInterface $processor = null): PipelineInterface
     {
         if ($processor == null) {
             $processor = new InterruptibleProcessor(

@@ -1,9 +1,10 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Nip\Dispatcher\Resolver\Pipeline\Stages;
 
-use Nip\Dispatcher\Exceptions\InvalidCommandException;
+use Nip\Dispatcher\Exceptions\ControllerNotFoundException;
 use Nip\Dispatcher\Resolver\Cache\ResolverCache;
 use Nip\Dispatcher\Resolver\ClassResolver;
 
@@ -39,8 +40,8 @@ class ClassInstanceStage extends AbstractStage
             return;
         }
 
-        throw new InvalidCommandException(
-            "No valid controllers found for [" . print_r($controllerNames, true) . "]"
+        throw new ControllerNotFoundException(
+            sprintf('No valid controllers found for [%s]', implode(', ', (array) $controllerNames))
         );
     }
 }

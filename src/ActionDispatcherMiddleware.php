@@ -2,6 +2,7 @@
 
 namespace Nip\Dispatcher;
 
+use Closure;
 use Nip\Http\ServerMiddleware\Middlewares\ServerMiddlewareInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -20,6 +21,8 @@ class ActionDispatcherMiddleware implements ServerMiddlewareInterface
      */
     protected $dispatcher;
 
+    private ?Closure $controllerCaller = null;
+
     /**
      * Create a new session middleware.
      *
@@ -31,11 +34,28 @@ class ActionDispatcherMiddleware implements ServerMiddlewareInterface
     }
 
     /**
+     * The HTTP kernel passes how to call a controller. Without it the dispatcher does that itself.
+     *
+     * @param Closure(callable, ServerRequestInterface): ResponseInterface $caller
+     */
+    public function withControllerCaller(Closure $caller): static
+    {
+        $middleware = clone $this;
+        $middleware->controllerCaller = $caller;
+
+        return $middleware;
+    }
+
+    /**
      * @inheritdoc
      * @throws \Exception
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $delegate): ResponseInterface
     {
+        if ($this->controllerCaller !== null) {
+            return $this->getDispatcher()->dispatchWith($request, $this->controllerCaller);
+        }
+
         return $this->getDispatcher()->dispatch($request);
     }
 
